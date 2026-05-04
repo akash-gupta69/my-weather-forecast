@@ -1,0 +1,193 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="description" content="Professional live weather forecast app with animated backgrounds, hourly forecasts, and real-time weather data">
+  <title>SkyView — Live Weather Forecast</title>
+  
+  <!-- Fonts -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+  
+  <!-- CSS (Flask static path) -->
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+</head>
+<body>
+
+  <!-- Animated Canvas Background -->
+  <canvas id="weatherCanvas"></canvas>
+  <div id="canvasOverlay" class="canvas-overlay"></div>
+
+  <div class="app-container">
+
+    <!-- Header -->
+    <header class="app-header" id="appHeader">
+      <div class="logo">
+        <svg width="28" height="28" viewBox="0 0 100 100" fill="none">
+          <circle cx="50" cy="45" r="18" fill="#FFD54F"/>
+          <line x1="50" y1="14" x2="50" y2="22" stroke="#FFD54F" stroke-width="3" stroke-linecap="round"/>
+          <line x1="50" y1="68" x2="50" y2="76" stroke="#FFD54F" stroke-width="3" stroke-linecap="round"/>
+          <line x1="19" y1="45" x2="27" y2="45" stroke="#FFD54F" stroke-width="3" stroke-linecap="round"/>
+          <line x1="73" y1="45" x2="81" y2="45" stroke="#FFD54F" stroke-width="3" stroke-linecap="round"/>
+          <circle cx="42" cy="65" r="14" fill="#90A4AE"/>
+          <circle cx="56" cy="62" r="11" fill="#90A4AE"/>
+          <ellipse cx="48" cy="70" rx="20" ry="7" fill="#B0BEC5"/>
+        </svg>
+        <h1>SkyView</h1>
+      </div>
+
+      <div class="search-section" id="searchSection">
+        <div class="search-box" id="searchBox">
+          <svg class="search-icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round">
+            <circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/>
+          </svg>
+          <input type="text" id="locationInput" placeholder="Search city..." autocomplete="off">
+          <button id="searchBtn" class="btn-search" aria-label="Search">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><line x1="5" y1="12" x2="19" y2="12"/><polyline points="12 5 19 12 12 19"/></svg>
+          </button>
+        </div>
+        <button id="currentLocationBtn" class="btn-location" aria-label="Use my location">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="M12 8c-2.21 0-4 1.79-4 4s1.79 4 4 4 4-1.79 4-4-1.79-4-4-4zm8.94 3A8.994 8.994 0 0 0 13 3.06V1h-2v2.06A8.994 8.994 0 0 0 3.06 11H1v2h2.06A8.994 8.994 0 0 0 11 20.94V23h2v-2.06A8.994 8.994 0 0 0 20.94 13H23v-2h-2.06zM12 19c-3.87 0-7-3.13-7-7s3.13-7 7-7 7 3.13 7 7-3.13 7-7 7z"/></svg>
+          <span>My Location</span>
+        </button>
+      </div>
+    </header>
+
+    <!-- Loading State -->
+    <div id="loading" class="loading-state hidden">
+      <div class="loader">
+        <div class="loader-circle"></div>
+        <div class="loader-circle"></div>
+        <div class="loader-circle"></div>
+      </div>
+      <p class="loading-text">Fetching weather data...</p>
+    </div>
+
+    <!-- Error Toast -->
+    <div id="errorToast" class="error-toast hidden">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><line x1="15" y1="9" x2="9" y2="15"/><line x1="9" y1="9" x2="15" y2="15"/></svg>
+      <span id="errorMessage">Something went wrong</span>
+    </div>
+
+    <!-- Main Weather Display -->
+    <main id="weatherDisplay" class="weather-main hidden">
+
+      <!-- Current Weather Hero -->
+      <section class="weather-hero" id="weatherHero">
+        <div class="hero-location">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" opacity="0.7"><path d="M12 2C8.13 2 5 5.13 5 9c0 5.25 7 13 7 13s7-7.75 7-13c0-3.87-3.13-7-7-7zm0 9.5c-1.38 0-2.5-1.12-2.5-2.5s1.12-2.5 2.5-2.5 2.5 1.12 2.5 2.5-1.12 2.5-2.5 2.5z"/></svg>
+          <h2 id="cityName">—</h2>
+          <span class="hero-time" id="currentTime"></span>
+        </div>
+        <div class="hero-icon" id="weatherIcon"></div>
+        <div class="hero-temp" id="temperature">—°</div>
+        <div class="hero-condition" id="condition">—</div>
+        <div class="hero-feels" id="feelsLike">Feels like —°</div>
+      </section>
+
+      <!-- Weather Details Cards -->
+
+      <section class="details-grid" id="detailsGrid">
+        <div class="detail-card" id="detailWind">
+          <div class="detail-icon">
+            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+              <path d="M9.59 4.59A2 2 0 1 1 11 8H2m10.59 11.41A2 2 0 1 0 14 16H2m15.73-8.27A2.5 2.5 0 1 1 19.5 12H2"/>
+            </svg>
+          </div>
+          <div class="detail-label">Wind</div>
+          <div class="detail-value" id="wind">—</div>
+        </div>
+        <div class="detail-card" id="detailRain">
+          <div class="detail-icon">
+            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+              <path d="M20 17.58A5 5 0 0 0 18 8h-1.26A8 8 0 1 0 4 16.25"/>
+              <line x1="8" y1="16" x2="8" y2="20"/><line x1="12" y1="18" x2="12" y2="22"/><line x1="16" y1="16" x2="16" y2="20"/>
+            </svg>
+          </div>
+          <div class="detail-label">Rain Chance</div>
+          <div class="detail-value" id="rain">—</div>
+        </div>
+        <div class="detail-card" id="detailHumidity">
+          <div class="detail-icon">
+            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+              <path d="M12 2.69l5.66 5.66a8 8 0 1 1-11.31 0z"/>
+            </svg>
+          </div>
+          <div class="detail-label">Humidity</div>
+          <div class="detail-value" id="humidity">—</div>
+        </div>
+        <div class="detail-card" id="detailDew">
+          <div class="detail-icon">
+            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+              <path d="M14 14.76V3.5a2.5 2.5 0 0 0-5 0v11.26a4.5 4.5 0 1 0 5 0z"/>
+            </svg>
+          </div>
+          <div class="detail-label">Dew Point</div>
+          <div class="detail-value" id="dewPoint">—</div>
+        </div>
+        <div class="detail-card" id="detailVisibility">
+          <div class="detail-icon">
+            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+              <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/>
+              <circle cx="12" cy="12" r="3"/>
+            </svg>
+          </div>
+          <div class="detail-label">Visibility</div>
+          <div class="detail-value" id="visibility">—</div>
+        </div>
+        <div class="detail-card" id="detailUV">
+          <div class="detail-icon">
+            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+              <circle cx="12" cy="12" r="5"/>
+              <line x1="12" y1="1" x2="12" y2="3"/><line x1="12" y1="21" x2="12" y2="23"/>
+              <line x1="4.22" y1="4.22" x2="5.64" y2="5.64"/><line x1="18.36" y1="18.36" x2="19.78" y2="19.78"/>
+              <line x1="1" y1="12" x2="3" y2="12"/><line x1="21" y1="12" x2="23" y2="12"/>
+              <line x1="4.22" y1="19.78" x2="5.64" y2="18.36"/><line x1="18.36" y1="5.64" x2="19.78" y2="4.22"/>
+            </svg>
+          </div>
+          <div class="detail-label">UV Index</div>
+          <div class="detail-value" id="uvIndex">—</div>
+        </div>
+      </section>
+
+      <!-- Next 24 Hours Forecast -->
+      <section class="forecast-section" id="futureSection">
+        <div class="section-header">
+          <h3>
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
+            Next 24 Hours
+          </h3>
+        </div>
+        <div class="forecast-scroll" id="futureHours"></div>
+      </section>
+
+      <!-- Previous 24 Hours -->
+      <section class="forecast-section past" id="pastSection">
+        <div class="section-header">
+          <h3>
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 8 14"/></svg>
+            Previous 24 Hours
+          </h3>
+        </div>
+        <div class="forecast-scroll" id="pastHours"></div>
+      </section>
+
+    </main>
+
+    <!-- Refresh FAB -->
+    <button id="refreshBtn" class="refresh-btn hidden" aria-label="Refresh weather">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round">
+        <polyline points="23 4 23 10 17 10"/><polyline points="1 20 1 14 7 14"/>
+        <path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"/>
+      </svg>
+    </button>
+
+  </div>
+
+  <script src="{{ url_for('static', filename='js/animations.js') }}"></script>
+  <script src="{{ url_for('static', filename='js/icons.js') }}"></script>
+  <script src="{{ url_for('static', filename='js/script.js') }}"></script>
+</body>
+</html>
